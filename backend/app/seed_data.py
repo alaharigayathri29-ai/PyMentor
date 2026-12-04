@@ -59,9 +59,12 @@ def seed():
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
-        if db.query(Topic).count() > 0:
-            print("[SEED] Topics already exist. Syncing structured curriculum content...")
-            sync_curriculum_data(db)
+        existing_topic_count = db.query(Topic).count()
+        if existing_topic_count > 0:
+            expected_count = sum(len(mod.get("topics", [])) for mod in CURRICULUM_MODULES)
+            if existing_topic_count < expected_count or os.environ.get("FORCE_CURRICULUM_SYNC") == "1":
+                print("[SEED] Syncing missing structured curriculum content...")
+                sync_curriculum_data(db)
             if db.query(User).filter(User.role == "student").count() == 0:
                 print("[SEED] Seeding demo student accounts...")
                 seed_demo_students(db)

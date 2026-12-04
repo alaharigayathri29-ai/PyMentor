@@ -2,10 +2,10 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 from jose import JWTError, jwt
 import bcrypt
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 from app.models.models import User
 from app.config import settings
-
 
 
 def verify_password(plain: str, hashed: str) -> bool:
@@ -38,7 +38,23 @@ def decode_token(token: str) -> Optional[dict]:
 
 
 def get_user_by_username(db: Session, username: str) -> Optional[User]:
-    return db.query(User).filter(User.username == username).first()
+    clean = (username or "").strip()
+    if not clean:
+        return None
+    return db.query(User).filter(func.lower(User.username) == clean.lower()).first()
+
+
+def get_user_by_identifier(db: Session, identifier: str) -> Optional[User]:
+    """Lookup user case-insensitively by username or email."""
+    clean = (identifier or "").strip()
+    if not clean:
+        return None
+    lowered = clean.lower()
+    return (
+        db.query(User)
+        .filter(or_(func.lower(User.username) == lowered, func.lower(User.email) == lowered))
+        .first()
+    )
 
 
 def get_user_by_id(db: Session, user_id: int) -> Optional[User]:
@@ -46,7 +62,7 @@ def get_user_by_id(db: Session, user_id: int) -> Optional[User]:
 
 
 def authenticate_user(db: Session, username: str, password: str) -> Optional[User]:
-    user = get_user_by_username(db, username)
+    user = get_user_by_identifier(db, username)
     if not user:
         return None
     if not verify_password(password, user.hashed_password):

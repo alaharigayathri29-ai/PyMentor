@@ -4,10 +4,7 @@ from pathlib import Path
 import os
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
-if os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
-    DEFAULT_SQLITE_PATH = "/tmp/ai_mentor.db"
-else:
-    DEFAULT_SQLITE_PATH = (BACKEND_DIR / "ai_mentor.db").as_posix()
+DEFAULT_SQLITE_PATH = (BACKEND_DIR / "ai_mentor.db").as_posix()
 
 
 class Settings(BaseSettings):
@@ -40,14 +37,26 @@ class Settings(BaseSettings):
     )
 
     def get_database_url(self) -> str:
+        # Clean whitespace and accidental surrounding quotes from Render/env inputs
+        url = (self.DATABASE_URL or "").strip().strip('"').strip("'")
         # Convert legacy postgres:// to postgresql:// (Render PostgreSQL standard)
-        url = self.DATABASE_URL
         if url.startswith("postgres://"):
             url = url.replace("postgres://", "postgresql://", 1)
         # If relative sqlite path in .env, resolve to BACKEND_DIR
         elif url.startswith("sqlite:///./"):
             rel_file = url.replace("sqlite:///./", "")
             return f"sqlite:///{(BACKEND_DIR / rel_file).as_posix()}"
+
+        # Ensure SSL for remote Supabase PostgreSQL connections
+        if ("supabase.co" in url or "supabase.com" in url) and "sslmode=" not in url:
+            sep = "&" if "?" in url else "?"
+            url = f"{url}{sep}sslmode=require"
+
+        if "db." in url and ".supabase.co" in url:
+            print(
+                "[CONFIG] Warning: Direct db.<ref>.supabase.co host uses IPv6 and may fail on Render. "
+                "Use the Supabase IPv4 Session Pooler URL (aws-0-<region>.pooler.supabase.com:5432) instead."
+            )
         return url
 
 
