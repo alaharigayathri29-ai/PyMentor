@@ -1,7 +1,8 @@
 /**
  * lesson.js
- * Interactive Lesson Controller (Real Multi-Page Application)
- * Loads real topic curriculum lesson content from GET /api/learning-path/topics/{id}
+ * 7-Page Textbook Lesson Reader Controller (ByteXL-Inspired Multi-Page Reader)
+ * Loads structured 7-page notes, visual comparison diagrams, code labs, and quizzes
+ * across Python, ANSI C, Modern C++20, and Enterprise Java 21 (21 topics per course).
  */
 
 import { requireAuth, initLayout } from './common.js?v=20261108_v17';
@@ -10,345 +11,462 @@ import { renderMarkdown } from './utils/markdown.js?v=20261108_v17';
 import { showToast } from './components/toast.js?v=20261108_v17';
 import { capitalize } from './utils/formatters.js?v=20261108_v17';
 
+const COURSE_LABELS = {
+  python: 'Python Systems',
+  c: 'ANSI C Systems',
+  cpp: 'Modern C++20',
+  java: 'Enterprise Java 21',
+};
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function renderVisualComparisonHtml(diagram) {
+  if (!diagram || !diagram.left || !diagram.right) return '';
+  const l = diagram.left;
+  const r = diagram.right;
+
+  return `
+    <div class="concept-diagram-grid">
+      <div class="concept-diagram-card left">
+        <div class="diagram-card-head">
+          <span class="diagram-card-badge">${escapeHtml(l.badge || 'Conventional')}</span>
+          <div class="diagram-card-title">${escapeHtml(l.title)}</div>
+          <div class="diagram-card-sub">${escapeHtml(l.subtitle)}</div>
+        </div>
+        <div class="diagram-flow-row">
+          <div class="diagram-flow-node">${escapeHtml(l.input_label)}</div>
+          <div class="diagram-flow-arrow">→</div>
+          <div class="diagram-flow-node engine">Ad-Hoc Flow</div>
+          <div class="diagram-flow-arrow">→</div>
+          <div class="diagram-flow-node out">Fragile Output</div>
+        </div>
+        <div class="diagram-3col-footer">
+          <div class="diagram-mini-stat"><strong>What you provide</strong><span>${escapeHtml(l.provide)}</span></div>
+          <div class="diagram-mini-stat"><strong>What you get</strong><span>${escapeHtml(l.outcome)}</span></div>
+          <div class="diagram-mini-stat"><strong>Works best when</strong><span>${escapeHtml(l.best_when)}</span></div>
+        </div>
+      </div>
+
+      <div class="concept-diagram-card right">
+        <div class="diagram-card-head">
+          <span class="diagram-card-badge">${escapeHtml(r.badge || 'Engineering Standard')}</span>
+          <div class="diagram-card-title">${escapeHtml(r.title)}</div>
+          <div class="diagram-card-sub">${escapeHtml(r.subtitle)}</div>
+        </div>
+        <div class="diagram-flow-row">
+          <div class="diagram-flow-node">${escapeHtml(r.input_label)}</div>
+          <div class="diagram-flow-arrow">→</div>
+          <div class="diagram-flow-node engine">Systems Engine</div>
+          <div class="diagram-flow-arrow">→</div>
+          <div class="diagram-flow-node out">Verified Result</div>
+        </div>
+        <div class="diagram-3col-footer">
+          <div class="diagram-mini-stat"><strong>What you provide</strong><span>${escapeHtml(r.provide)}</span></div>
+          <div class="diagram-mini-stat"><strong>What you get</strong><span>${escapeHtml(r.outcome)}</span></div>
+          <div class="diagram-mini-stat"><strong>Works best when</strong><span>${escapeHtml(r.best_when)}</span></div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderCodeLabsHtml(examples, lang) {
+  if (!examples || examples.length === 0) {
+    return '<p style="color:#64748B;">No code labs available for this chapter.</p>';
+  }
+  return examples.map((ex, idx) => `
+    <div class="code-demo-card">
+      <div class="code-demo-header">
+        <span>Lab ${idx + 1} (${escapeHtml(lang.toUpperCase())}): ${escapeHtml(ex.title || 'Code Demonstration')}</span>
+        <button type="button" class="btn btn-ghost btn-sm btn-run-playground" data-example-idx="${idx}" style="color:#FDE68A;border-color:rgba(253,230,138,0.3);">
+          <span>▶ Open in ${escapeHtml(lang.toUpperCase())} Playground</span>
+        </button>
+      </div>
+      <pre><code>${escapeHtml(ex.code || '')}</code></pre>
+      <div class="demo-output-box">
+        <div style="font-size:10px;text-transform:uppercase;color:#94A3B8;margin-bottom:4px;letter-spacing:0.06em;">Expected Output</div>
+        <div>${escapeHtml(ex.output || ex.expected_output || '')}</div>
+      </div>
+      ${ex.explanation ? `<div style="padding:10px 18px;background:#1E1308;color:#E2E8F0;font-size:12.5px;border-top:1px solid rgba(255,255,255,0.08);">💡 ${escapeHtml(ex.explanation)}</div>` : ''}
+    </div>
+  `).join('');
+}
+
+function renderQuizzesHtml(quizzes) {
+  if (!quizzes || quizzes.length === 0) {
+    return '<p style="color:#64748B;">No quiz questions attached to this chapter.</p>';
+  }
+  return quizzes.map((q, qIdx) => {
+    const correctIdx = q.correct_index !== undefined ? q.correct_index : q.correct_answer;
+    return `
+      <div class="lesson-quiz-container" id="quiz-block-${qIdx}">
+        <div style="font-weight:700;font-size:14.5px;color:#0F172A;margin-bottom:12px;">
+          Question ${qIdx + 1}: ${escapeHtml(q.question)}
+        </div>
+        <div class="quiz-options-list">
+          ${(q.options || []).map((opt, optIdx) => `
+            <button type="button" class="quiz-option-btn" data-qid="${qIdx}" data-oidx="${optIdx}" data-correct="${correctIdx}">
+              <span style="width:24px;height:24px;border-radius:50%;background:#E2E8F0;color:#1E293B;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:800;flex-shrink:0;">
+                ${String.fromCharCode(65 + optIdx)}
+              </span>
+              <span>${escapeHtml(opt)}</span>
+            </button>
+          `).join('')}
+        </div>
+        <div class="quiz-feedback-box hidden" id="quiz-feedback-${qIdx}" style="margin-top:12px;padding:12px 14px;border-radius:10px;font-size:13px;"></div>
+      </div>
+    `;
+  }).join('');
+}
+
 async function init() {
   const user = await requireAuth();
   if (!user) return;
 
   initLayout('lesson', user);
 
-  // Auto-collapse sidebar in lesson view for focused reading mode
-  const sidebar = document.getElementById('sidebar');
-  if (sidebar && window.innerWidth > 768) {
-    sidebar.classList.add('collapsed');
+  // Auto-collapse main navigation sidebar in lesson view for focused textbook reading
+  const mainSidebar = document.getElementById('sidebar');
+  if (mainSidebar && window.innerWidth > 768) {
+    mainSidebar.classList.add('collapsed');
   }
 
-  // Extract topic ID and course from URL search params: /lesson.html?id=2 or /lesson.html?topic_id=2&course=c
+  // Mobile toggle for left chapter outline
+  const mobileToggleBtn = document.getElementById('btn-mobile-outline-toggle');
+  const outlinePanel = document.getElementById('lesson-outline-panel');
+  if (mobileToggleBtn && outlinePanel) {
+    mobileToggleBtn.addEventListener('click', () => {
+      outlinePanel.classList.toggle('mobile-open');
+    });
+  }
+
   const params = new URLSearchParams(window.location.search);
-  let topicId = parseInt(params.get('id') || params.get('topic_id') || '1', 10);
-  if (isNaN(topicId) || topicId < 1) topicId = 1;
   const courseParam = (params.get('course') || '').toLowerCase();
-
-  const titleEl = document.getElementById('lesson-title');
-  const modTag = document.getElementById('lesson-module-tag');
-  const diffTag = document.getElementById('lesson-diff-tag');
-  const iconEl = document.getElementById('lesson-icon');
-  const subtopicsEl = document.getElementById('lesson-subtopics');
-  const introEl = document.getElementById('lesson-intro');
-  const objList = document.getElementById('lesson-objectives-list');
-  const expEl = document.getElementById('lesson-explanation');
-  const exList = document.getElementById('lesson-examples-list');
-  const quizList = document.getElementById('lesson-quiz-list');
-  const completeBtn = document.getElementById('btn-complete-lesson');
-  const practiceBtn = document.getElementById('btn-practice-topic');
-
-  let activeLessonLang = courseParam || 'python'; // 'python' | 'c' | 'cpp' | 'java'
-
-  // Helper to generate polyglot code demonstrations across all 4 courses
-  function getPolyglotExamples(slug, lang, baseExamples) {
-    if (lang === 'python') return baseExamples;
-
-    if (lang === 'c') {
-      return [
-        {
-          title: `C Systems Demonstration — ${slug.toUpperCase()}`,
-          code: `// C Project Template (GCC)\n#include <stdio.h>\n#include <stdlib.h>\n\nint main() {\n    printf("⚙️ Executing C Systems Track for: ${slug}\\n");\n    int val = 42;\n    void* ptr = &val;\n    printf("Scalar Value: %d at Memory Address: %p\\n", val, ptr);\n    return 0;\n}`,
-          expected_output: `⚙️ Executing C Systems Track for: ${slug}\nScalar Value: 42 at Memory Address: 0x7ffd9820a100`,
-          explanation: `Demonstrates C systems memory layout, address pointers, and scalar compilation for ${slug}.`
-        }
-      ];
-    } else if (lang === 'cpp') {
-      return [
-        {
-          title: `Modern C++ (C++20) Demonstration — ${slug.toUpperCase()}`,
-          code: `// Modern C++ (G++ C++20)\n#include <iostream>\n#include <vector>\n#include <numeric>\n\nint main() {\n    std::cout << "⚡ Executing Modern C++ Track for: ${slug}" << std::endl;\n    std::vector<int> records = {10, 20, 30, 40, 50};\n    int total = std::accumulate(records.begin(), records.end(), 0);\n    std::cout << "Vector Processing Sum: " << total << std::endl;\n    return 0;\n}`,
-          expected_output: `⚡ Executing Modern C++ Track for: ${slug}\nVector Processing Sum: 150`,
-          explanation: `Demonstrates modern C++ STL container vectors, zero-overhead algorithms, and stream output.`
-        }
-      ];
-    } else if (lang === 'java') {
-      return [
-        {
-          title: `Enterprise Java (OpenJDK 21) Demonstration — ${slug.toUpperCase()}`,
-          code: `// Enterprise Java 21 LTS\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println("☕ Executing Enterprise Java Track for: ${slug}");\n        int[] dataset = {100, 200, 300};\n        int sum = 0;\n        for (int num : dataset) sum += num;\n        System.out.println("JVM Aggregated Total: " + sum);\n    }\n}`,
-          expected_output: `☕ Executing Enterprise Java Track for: ${slug}\nJVM Aggregated Total: 600`,
-          explanation: `Demonstrates Java JVM bytecode execution, array iteration, and console formatting.`
-        }
-      ];
-    }
-    return baseExamples;
+  let topicId = parseInt(params.get('id') || params.get('topic_id') || '0', 10);
+  if (isNaN(topicId) || topicId < 1) {
+    if (courseParam === 'c') topicId = 1001;
+    else if (courseParam === 'cpp' || courseParam === 'c++') topicId = 2001;
+    else if (courseParam === 'java') topicId = 3001;
+    else topicId = 1;
   }
 
-  function renderExamples(examples, lang) {
-    if (!exList) return;
-    if (examples.length > 0) {
-      exList.innerHTML = examples.map((ex, idx) => `
-        <div class="code-demo-card">
-          <div class="code-demo-header">
-            <span style="font-weight:600;color:var(--text-primary);">Example ${idx + 1} (${lang.toUpperCase()} Track): ${ex.title || 'Code Demonstration'}</span>
-            <button class="btn btn-ghost btn-sm btn-run-playground" data-example-idx="${idx}">
-              <span>▶ Open in ${lang.toUpperCase()} Playground</span>
-            </button>
-          </div>
-          <pre style="margin:0;padding:16px;background:#2A1A0C;color:#F5E6D3;font-family:'JetBrains Mono',monospace;font-size:13px;line-height:1.6;overflow-x:auto;"><code>${escapeHtml(ex.code || '')}</code></pre>
-          <div class="demo-output-box">
-            <div style="font-size:10px;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px;letter-spacing:0.05em;">Expected Output</div>
-            <div>${escapeHtml(ex.output || ex.expected_output || '')}</div>
-          </div>
-        </div>
-      `).join('');
+  let activePage = Math.min(7, Math.max(1, parseInt(params.get('page') || '1', 10) || 1));
 
-      exList.querySelectorAll('.btn-run-playground').forEach(btn => {
+  try {
+    const topic = await learningPathApi.getTopicLesson(topicId, courseParam);
+    const activeCourse = (topic.course || courseParam || 'python').toLowerCase();
+    const courseLabel = COURSE_LABELS[activeCourse] || 'Python Systems';
+    const lesson = topic.lesson_content || {};
+    const pages = Array.isArray(lesson.pages) && lesson.pages.length > 0 ? lesson.pages : [
+      { page_number: 1, short_title: 'Notes', title: topic.name, markdown: lesson.introduction || lesson.explanation || '' },
+    ];
+    const totalPages = pages.length;
+    const examples = lesson.examples || lesson.code_examples || [];
+    const quizzes = lesson.quizzes || lesson.practice_questions || [];
+
+    // Back links point directly back to the active course tab
+    const backHref = `/learning-path.html?course=${encodeURIComponent(activeCourse)}`;
+    const topBack = document.getElementById('topbar-back-course');
+    const outlineBack = document.getElementById('outline-back-link');
+    const breadcrumbCourse = document.getElementById('breadcrumb-course-link');
+    if (topBack) topBack.href = backHref;
+    if (outlineBack) outlineBack.href = backHref;
+    if (breadcrumbCourse) {
+      breadcrumbCourse.href = backHref;
+      breadcrumbCourse.textContent = courseLabel;
+    }
+
+    // Header & Meta tags
+    const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setText('lesson-title', topic.name);
+    setText('breadcrumb-topic-name', topic.name);
+    setText('lesson-module-tag', `Module ${topic.module_number || 1}: ${topic.module_name || 'Core'}`);
+    setText('lesson-diff-tag', capitalize(topic.difficulty || 'beginner'));
+    setText('lesson-course-tag', courseLabel);
+    setText('lesson-icon', topic.icon || '📖');
+    setText('lesson-subtopics', (topic.subtopics || []).slice(0, 4).join(' • '));
+
+    // Left Chapter Outline Sidebar (all topics in course grouped by module)
+    const outlineList = document.getElementById('outline-topics-list');
+    const outlineMeta = document.getElementById('outline-course-meta');
+    const courseTopics = topic.course_topics || [];
+    if (outlineMeta) {
+      outlineMeta.textContent = `${courseLabel} (${courseTopics.length} Topics)`;
+    }
+    if (mobileToggleBtn) {
+      mobileToggleBtn.querySelector('span').textContent = `📚 Browse ${courseLabel} Topics (${courseTopics.length})`;
+    }
+    if (outlineList && courseTopics.length > 0) {
+      let html = '';
+      let lastMod = null;
+      courseTopics.forEach((ct) => {
+        if (ct.module_number !== lastMod) {
+          lastMod = ct.module_number;
+          html += `<div class="outline-module-label">Unit ${ct.module_number}: ${escapeHtml(ct.module_name)}</div>`;
+        }
+        const isCurrent = Number(ct.id) === Number(topic.id);
+        html += `
+          <a href="/lesson.html?id=${ct.id}&course=${encodeURIComponent(activeCourse)}"
+             class="outline-topic-link ${isCurrent ? 'active' : ''}">
+            <span>${escapeHtml(ct.name)}</span>
+          </a>
+        `;
+      });
+      outlineList.innerHTML = html;
+      const activeItem = outlineList.querySelector('.outline-topic-link.active');
+      if (activeItem) {
+        activeItem.scrollIntoView({ block: 'nearest' });
+      }
+    }
+
+    // Prev / Next Topic Buttons
+    const prevTopicBtn = document.getElementById('btn-prev-topic');
+    const nextTopicBtn = document.getElementById('btn-next-topic');
+    if (prevTopicBtn && topic.prev_topic) {
+      prevTopicBtn.style.display = 'inline-flex';
+      prevTopicBtn.title = topic.prev_topic.name;
+      prevTopicBtn.onclick = () => {
+        window.location.href = `/lesson.html?id=${topic.prev_topic.id}&course=${encodeURIComponent(activeCourse)}`;
+      };
+    }
+    if (nextTopicBtn && topic.next_topic) {
+      nextTopicBtn.style.display = 'inline-flex';
+      nextTopicBtn.title = topic.next_topic.name;
+      nextTopicBtn.onclick = () => {
+        window.location.href = `/lesson.html?id=${topic.next_topic.id}&course=${encodeURIComponent(activeCourse)}`;
+      };
+    }
+
+    // Helper: bind Playground & Quiz interactions inside stage
+    function bindStageInteractions(stageEl) {
+      stageEl.querySelectorAll('.btn-run-playground').forEach(btn => {
         btn.addEventListener('click', () => {
           const idx = parseInt(btn.getAttribute('data-example-idx'), 10);
           const ex = examples[idx];
           if (ex && ex.code) {
             sessionStorage.setItem('playground_code', ex.code);
-            sessionStorage.setItem('playground_lang', lang);
+            sessionStorage.setItem('playground_lang', activeCourse);
             window.location.href = '/playground.html';
           }
         });
       });
-    } else {
-      exList.innerHTML = '<div style="font-size:13px;color:var(--text-muted);padding:14px 0;">Practical examples for this module will appear here.</div>';
-    }
-  }
 
-  try {
-    const topic = await learningPathApi.getTopicLesson(topicId, courseParam);
-    if (topic.course) activeLessonLang = topic.course;
-    const lesson = topic.lesson_content || {};
-    const baseExamples = lesson.examples || lesson.code_examples || [];
-
-    // Bind Multi-Language Track Selector
-    const langTabs = document.querySelectorAll('#lesson-lang-tabs .btn-lang-track');
-    langTabs.forEach(btn => {
-      btn.addEventListener('click', () => {
-        langTabs.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        activeLessonLang = btn.getAttribute('data-lang') || 'python';
-        const polyExamples = getPolyglotExamples(topic.slug || 'topic', activeLessonLang, baseExamples);
-        renderExamples(polyExamples, activeLessonLang);
-        showToast(`Switched code demonstrations to ${activeLessonLang.toUpperCase()} track`, 'info');
-      });
-    });
-
-    if (titleEl) titleEl.textContent = topic.name;
-    if (modTag) modTag.textContent = `Module ${topic.module_number || 1}: ${topic.module_name || 'Core'}`;
-    if (diffTag) diffTag.textContent = capitalize(topic.difficulty || 'beginner');
-    if (iconEl) iconEl.textContent = topic.icon || '📚';
-    if (subtopicsEl) subtopicsEl.textContent = (topic.subtopics || []).join(' • ');
-
-    if (introEl) {
-      introEl.innerHTML = lesson.introduction
-        ? renderMarkdown(lesson.introduction)
-        : `Welcome to <strong>${topic.name}</strong>. Learn core concepts through interactive code demonstrations and guided practice.`;
-    }
-
-    // Learning Objectives Checklist
-    if (objList) {
-      const objectives = topic.learning_objectives || [];
-      if (objectives.length > 0) {
-        objList.innerHTML = objectives.map(obj => `
-          <div class="objective-item" style="display:flex;align-items:center;gap:10px;padding:8px 0;font-size:13.5px;color:var(--text-primary);">
-            <span style="color:var(--green);font-weight:700;">✓</span>
-            <span>${obj}</span>
-          </div>
-        `).join('');
-      } else {
-        objList.innerHTML = '<div style="font-size:13px;color:var(--text-muted);">Understand concepts, review practical examples, and complete assessment.</div>';
-      }
-    }
-
-    // Comprehensive Explanation Markdown
-    if (expEl) {
-      expEl.innerHTML = lesson.explanation
-        ? renderMarkdown(lesson.explanation)
-        : '<p style="color:var(--text-muted);">Lesson content is currently being prepared for this topic.</p>';
-    }
-
-    // Initial Render of Examples
-    renderExamples(baseExamples, activeLessonLang);
-
-    // Interactive Knowledge Check / Quizzes
-    if (quizList) {
-      const quizzes = lesson.quizzes || lesson.practice_questions || [];
-      if (quizzes.length > 0) {
-        quizList.innerHTML = quizzes.map((q, qIdx) => {
-          const correctIdx = q.correct_index !== undefined ? q.correct_index : q.correct_answer;
-          return `
-          <div class="lesson-quiz-container" id="quiz-block-${qIdx}">
-            <div style="font-weight:700;font-size:14px;color:var(--text-primary);margin-bottom:12px;">
-              Question ${qIdx + 1}: ${q.question}
-            </div>
-            <div class="quiz-options-list">
-              ${(q.options || []).map((opt, optIdx) => `
-                <button class="quiz-option-btn" data-qid="${qIdx}" data-oidx="${optIdx}" data-correct="${correctIdx}">
-                  <span style="width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,0.06);display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;">
-                    ${String.fromCharCode(65 + optIdx)}
-                  </span>
-                  <span>${opt}</span>
-                </button>
-              `).join('')}
-            </div>
-            <div class="quiz-feedback-box hidden" id="quiz-feedback-${qIdx}" style="margin-top:12px;padding:12px 14px;border-radius:var(--r-md);font-size:13px;"></div>
-          </div>
-        `;
-        }).join('');
-
-        quizList.querySelectorAll('.quiz-option-btn').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const qIdx = parseInt(btn.getAttribute('data-qid'), 10);
-            const oIdx = parseInt(btn.getAttribute('data-oidx'), 10);
-            const targetCorrect = parseInt(btn.getAttribute('data-correct'), 10);
-            const q = quizzes[qIdx];
-            const feedEl = document.getElementById(`quiz-feedback-${qIdx}`);
-
-            btn.parentElement.querySelectorAll('.quiz-option-btn').forEach(b => {
-              b.classList.remove('selected', 'correct', 'wrong');
-              b.disabled = true;
-            });
-
-            if (oIdx === targetCorrect) {
-              btn.classList.add('correct');
-              if (feedEl) {
-                feedEl.className = 'quiz-feedback-box';
-                feedEl.style.background = 'rgba(16, 185, 129, 0.15)';
-                feedEl.style.border = '1px solid rgba(16, 185, 129, 0.3)';
-                feedEl.style.color = '#059669';
-                feedEl.innerHTML = `<strong>Correct!</strong> ${q.explanation || 'Well done!'}`;
-                feedEl.classList.remove('hidden');
-              }
-            } else {
-              btn.classList.add('wrong');
-              const correctBtn = btn.parentElement.querySelector(`[data-oidx="${targetCorrect}"]`);
-              if (correctBtn) correctBtn.classList.add('correct');
-              if (feedEl) {
-                feedEl.className = 'quiz-feedback-box';
-                feedEl.style.background = 'rgba(239, 68, 68, 0.15)';
-                feedEl.style.border = '1px solid rgba(239, 68, 68, 0.3)';
-                feedEl.style.color = '#DC2626';
-                feedEl.innerHTML = `<strong>Incorrect.</strong> ${q.explanation || ''}`;
-                feedEl.classList.remove('hidden');
-              }
-            }
-          });
-        });
-      } else {
-        quizList.innerHTML = '<div style="font-size:13px;color:var(--text-muted);">No quiz questions attached to this topic.</div>';
-      }
-    }
-
-    // ── 5-Chapter Page Navigation ───────────────────────────────────────────
-    const chapterNav = document.getElementById('lesson-chapter-nav');
-    if (chapterNav) {
-      chapterNav.querySelectorAll('button[data-chapter]').forEach(btn => {
+      stageEl.querySelectorAll('.quiz-option-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-          chapterNav.querySelectorAll('button').forEach(b => b.classList.remove('active'));
-          btn.classList.add('active');
-          const chNum = btn.getAttribute('data-chapter');
-          const target = document.getElementById(`lesson-page-${chNum}-anchor`);
-          if (target) {
-            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          const qIdx = parseInt(btn.getAttribute('data-qid'), 10);
+          const oIdx = parseInt(btn.getAttribute('data-oidx'), 10);
+          const targetCorrect = parseInt(btn.getAttribute('data-correct'), 10);
+          const q = quizzes[qIdx] || {};
+          const feedEl = stageEl.querySelector(`#quiz-feedback-${qIdx}`);
+
+          btn.parentElement.querySelectorAll('.quiz-option-btn').forEach(b => {
+            b.classList.remove('selected', 'correct', 'wrong');
+            b.disabled = true;
+          });
+
+          if (oIdx === targetCorrect) {
+            btn.classList.add('correct');
+            if (feedEl) {
+              feedEl.style.background = '#ECFDF5';
+              feedEl.style.border = '1px solid #A7F3D0';
+              feedEl.style.color = '#065F46';
+              feedEl.innerHTML = `<strong>✓ Correct!</strong> ${escapeHtml(q.explanation || 'Well done!')}`;
+              feedEl.classList.remove('hidden');
+            }
+          } else {
+            btn.classList.add('wrong');
+            const correctBtn = btn.parentElement.querySelector(`[data-oidx="${targetCorrect}"]`);
+            if (correctBtn) correctBtn.classList.add('correct');
+            if (feedEl) {
+              feedEl.style.background = '#FEF2F2';
+              feedEl.style.border = '1px solid #FECACA';
+              feedEl.style.color = '#991B1B';
+              feedEl.innerHTML = `<strong>✕ Incorrect.</strong> ${escapeHtml(q.explanation || '')}`;
+              feedEl.classList.remove('hidden');
+            }
           }
         });
       });
     }
 
-    // ── PDF & Markdown Study Guide Downloads ───────────────────────────────────
+    // Render Page `pageNum` (1..7)
+    const stageEl = document.getElementById('lesson-page-stage');
+    const stepperEl = document.getElementById('lesson-chapter-nav');
+    const prevPageBtn = document.getElementById('btn-prev-page');
+    const nextPageBtn = document.getElementById('btn-next-page');
+    const bottomCounter = document.getElementById('bottom-page-counter');
+
+    function renderPage(pageNum) {
+      activePage = Math.min(totalPages, Math.max(1, pageNum));
+      const pObj = pages[activePage - 1] || pages[0];
+
+      if (stepperEl) {
+        stepperEl.querySelectorAll('button[data-page]').forEach(b => {
+          b.classList.toggle('active', Number(b.getAttribute('data-page')) === activePage);
+        });
+      }
+      if (bottomCounter) {
+        bottomCounter.textContent = `Page ${activePage} of ${totalPages}`;
+      }
+      if (prevPageBtn) {
+        prevPageBtn.disabled = activePage <= 1;
+        prevPageBtn.style.opacity = activePage <= 1 ? '0.45' : '1';
+      }
+      if (nextPageBtn) {
+        if (activePage < totalPages) {
+          nextPageBtn.innerHTML = `Next: Page ${activePage + 1} →`;
+          nextPageBtn.onclick = () => renderPage(activePage + 1);
+        } else if (topic.next_topic) {
+          nextPageBtn.innerHTML = `Next Topic: ${escapeHtml(topic.next_topic.name.slice(0, 24))} ›`;
+          nextPageBtn.onclick = () => {
+            window.location.href = `/lesson.html?id=${topic.next_topic.id}&course=${encodeURIComponent(activeCourse)}`;
+          };
+        } else {
+          nextPageBtn.innerHTML = '✓ Back to Courses';
+          nextPageBtn.onclick = () => { window.location.href = backHref; };
+        }
+      }
+
+      if (stageEl) {
+        let pageHtml = `
+          <div class="lesson-page-banner">
+            <span class="lesson-page-indicator">PAGE ${activePage} OF ${totalPages} · ${escapeHtml((pObj.short_title || '').toUpperCase())}</span>
+            <span style="font-size:12px;color:#64748B;">${escapeHtml(courseLabel)} · Module ${topic.module_number || 1}</span>
+          </div>
+          <div class="lesson-prose">
+            <h2 style="margin-top:4px;border-bottom:2px solid #F1F5F9;padding-bottom:10px;">${escapeHtml(pObj.title || '')}</h2>
+            ${renderMarkdown(pObj.markdown || '')}
+          </div>
+        `;
+
+        if (pObj.visual_diagram) {
+          pageHtml += renderVisualComparisonHtml(pObj.visual_diagram);
+        }
+        if (pObj.examples && pObj.examples.length > 0) {
+          pageHtml += renderCodeLabsHtml(pObj.examples, activeCourse);
+        }
+        if (pObj.quizzes && pObj.quizzes.length > 0) {
+          pageHtml += `<div style="margin-top:24px;">${renderQuizzesHtml(pObj.quizzes)}</div>`;
+        }
+
+        stageEl.innerHTML = pageHtml;
+        bindStageInteractions(stageEl);
+        stageEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      // Sync ?page= param in URL cleanly
+      const updatedUrl = `${window.location.pathname}?id=${topic.id}&course=${encodeURIComponent(activeCourse)}&page=${activePage}`;
+      window.history.replaceState({}, '', updatedUrl);
+    }
+
+    if (stepperEl) {
+      stepperEl.querySelectorAll('button[data-page]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          renderPage(parseInt(btn.getAttribute('data-page'), 10));
+        });
+      });
+    }
+    if (prevPageBtn) {
+      prevPageBtn.addEventListener('click', () => renderPage(activePage - 1));
+    }
+
+    // Initial page render
+    renderPage(activePage);
+
+    // Populate Full 7-Page Print Container for complete multi-page PDF export
+    const printAllEl = document.getElementById('pdf-print-all-pages');
+    if (printAllEl) {
+      printAllEl.innerHTML = pages.map((p, idx) => `
+        <div class="${idx > 0 ? 'pdf-page-break' : ''}">
+          <h2>${escapeHtml(p.title)}</h2>
+          ${renderMarkdown(p.markdown || '')}
+          ${p.visual_diagram ? renderVisualComparisonHtml(p.visual_diagram) : ''}
+          ${p.examples ? renderCodeLabsHtml(p.examples, activeCourse) : ''}
+        </div>
+      `).join('');
+    }
+
+    // PDF & Markdown Downloads (Export ALL 7 Pages)
     const triggerPdfDownload = () => {
       const watermarkUser = document.getElementById('pdf-watermark-user');
       const watermarkDate = document.getElementById('pdf-watermark-date');
       const now = new Date();
-      if (watermarkUser) watermarkUser.textContent = `Student: ${user.username || user.name || 'Verified Scholar'}`;
+      if (watermarkUser) watermarkUser.textContent = `Student: ${user.username || 'Scholar'}`;
       if (watermarkDate) watermarkDate.textContent = `Generated: ${now.toLocaleDateString(undefined, { dateStyle: 'long' })}`;
-      showToast('Opening print dialog. Select "Save as PDF" to save your study guide.', 'info');
-      setTimeout(() => {
-        window.print();
-      }, 250);
+      showToast('Preparing all 7 pages for PDF export… Select "Save as PDF".', 'info');
+      setTimeout(() => window.print(), 250);
     };
 
     document.getElementById('btn-download-pdf')?.addEventListener('click', triggerPdfDownload);
     document.getElementById('btn-topbar-download-pdf')?.addEventListener('click', triggerPdfDownload);
 
     document.getElementById('btn-download-markdown')?.addEventListener('click', () => {
-      const examples = lesson.examples || lesson.code_examples || [];
-      const objectives = topic.learning_objectives || [];
-      const subtopics = topic.subtopics || [];
-
-      let md = `# PyMentor Study Guide — ${topic.name}\n`;
-      md += `**Module ${topic.module_number || 1}**: ${topic.module_name || 'Curriculum'}\n`;
-      md += `**Difficulty**: ${capitalize(topic.difficulty || 'beginner')}\n`;
-      md += `**Subtopics**: ${subtopics.join(', ')}\n\n`;
-      md += `---\n\n`;
-      md += `## 🎯 Learning Objectives\n`;
-      objectives.forEach(obj => { md += `- ${obj}\n`; });
-      md += `\n---\n\n`;
-      md += `## 📖 Overview\n${lesson.introduction || ''}\n\n`;
-      md += `## 📚 In-Depth Topic Notes & Deep Dive\n${lesson.explanation || ''}\n\n`;
-      if (examples.length > 0) {
-        md += `## 💻 Code Demonstrations\n`;
-        examples.forEach((ex, idx) => {
-          md += `### Example ${idx + 1}: ${ex.title || 'Demonstration'}\n`;
-          md += `\`\`\`python\n${ex.code || ''}\n\`\`\`\n\n`;
-          md += `**Expected Output:**\n\`\`\`\n${ex.output || ex.expected_output || ''}\n\`\`\`\n\n`;
-          if (ex.explanation) md += `*Explanation*: ${ex.explanation}\n\n`;
-        });
-      }
-      md += `\n---\n*Generated by PyMentor Academic Platform for ${user.username || 'Student'} on ${new Date().toLocaleDateString()}*\n`;
-
+      let md = `# PyMentor 7-Page Study Guide — ${topic.name}\n`;
+      md += `**Course**: ${courseLabel} | **Module ${topic.module_number || 1}**: ${topic.module_name || ''}\n`;
+      md += `**Difficulty**: ${capitalize(topic.difficulty || 'beginner')}\n\n---\n\n`;
+      pages.forEach((p) => {
+        md += `# ${p.title}\n\n${p.markdown || ''}\n\n`;
+        if (p.examples) {
+          p.examples.forEach((ex, i) => {
+            md += `### Lab ${i + 1}: ${ex.title || ''}\n\`\`\`${activeCourse}\n${ex.code || ''}\n\`\`\`\n\n`;
+            if (ex.expected_output) md += `**Expected Output:**\n\`\`\`\n${ex.expected_output}\n\`\`\`\n\n`;
+          });
+        }
+        md += `---\n\n`;
+      });
       const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `PyMentor_${topic.slug || 'topic'}_Study_Guide.md`;
+      a.download = `PyMentor_${topic.slug || 'lesson'}_7Pages.md`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showToast('Downloaded Markdown Study Guide!', 'success');
+      showToast('Downloaded 7-Page Study Notes (.md)!', 'success');
     });
 
-    // Mark as Completed Button Handler
+    // Complete Lesson Handler
+    const completeBtn = document.getElementById('btn-complete-lesson');
     if (completeBtn) {
-      if (topic.student_status === 'completed' || topic.lesson_completed) {
-        completeBtn.classList.remove('btn-primary');
+      if (topic.status === 'completed' || topic.lesson_completed) {
+        completeBtn.classList.remove('btn-success');
         completeBtn.classList.add('btn-secondary');
         completeBtn.innerHTML = '<span>✓ Lesson Completed</span>';
       }
-
       completeBtn.addEventListener('click', async () => {
         completeBtn.disabled = true;
-        completeBtn.innerHTML = '<span>Saving progress…</span>';
+        completeBtn.innerHTML = '<span>Saving…</span>';
         try {
-          await learningPathApi.completeLesson(topicId);
-          showToast('Lesson marked complete! Topic mastery updated.', 'success');
-          completeBtn.classList.remove('btn-primary');
+          await learningPathApi.completeLesson(topic.id);
+          showToast('7-Page Lesson marked complete!', 'success');
+          completeBtn.classList.remove('btn-success');
           completeBtn.classList.add('btn-secondary');
           completeBtn.innerHTML = '<span>✓ Lesson Completed</span>';
         } catch (err) {
           showToast(err.message, 'error');
           completeBtn.disabled = false;
-          completeBtn.innerHTML = '<span>✓ Mark Lesson as Completed</span>';
+          completeBtn.innerHTML = '<span>✓ Mark Lesson Complete</span>';
         }
       });
     }
 
-    // Practice Button Handler
+    const practiceBtn = document.getElementById('btn-practice-topic');
     if (practiceBtn) {
-      practiceBtn.href = `/practice.html?topic_id=${topicId}`;
+      practiceBtn.href = `/practice.html?course=${encodeURIComponent(activeCourse)}`;
     }
-
   } catch (err) {
     showToast(`Failed to load topic lesson: ${err.message}`, 'error');
+    const stageEl = document.getElementById('lesson-page-stage');
+    if (stageEl) {
+      stageEl.innerHTML = `<div class="alert alert-error">Could not load lesson: ${escapeHtml(err.message)}</div>`;
+    }
   }
 }
 
-function escapeHtml(str) {
-  return (str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
-
 init();
-

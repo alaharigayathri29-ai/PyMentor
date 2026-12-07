@@ -1,136 +1,292 @@
 /* ══════════════════════════════════════════════════════════════════════════════
-   INTERACTIVE LESSON — WARM CHAMPAGNE LUXURY
-   Rich Cream Canvas · Crisp Ivory Reading Cards · Espresso Code Demos
+   INTERACTIVE 7-PAGE LESSON READER — ByteXL Textbook + Warm Champagne Theme
+   Spacious Reading Canvas · Chapter Topic Sidebar · Side-by-Side Diagrams
    ══════════════════════════════════════════════════════════════════════════════ */
 
 @keyframes movingGoldBrownBorder {
-  0% {
-    background-position: 0% 0%, 0% 50%;
-  }
-  50% {
-    background-position: 0% 0%, 100% 50%;
-  }
-  100% {
-    background-position: 0% 0%, 0% 50%;
-  }
+  0%   { background-position: 0% 0%, 0% 50%; }
+  50%  { background-position: 0% 0%, 100% 50%; }
+  100% { background-position: 0% 0%, 0% 50%; }
 }
 
-.lesson-layout {
+/* ── 2-Column Textbook Shell (Topic Outline Sidebar + Main Reader) ────────── */
+.lesson-book-shell {
   display: grid;
-  grid-template-columns: 2.4fr 1fr;
+  grid-template-columns: 270px minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 }
 
-/* ── Main Article Card ────────────────────────────────────────────────────── */
+/* ── Left Course Outline Panel (ByteXL Reference Style) ───────────────────── */
+.lesson-outline-panel {
+  background: #FFFFFF;
+  border: 1px solid #E5E7EB;
+  border-radius: 14px;
+  overflow: hidden;
+  position: sticky;
+  top: 20px;
+  max-height: calc(100vh - 110px);
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+}
+
+.outline-back-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #2563EB;
+  text-decoration: none;
+  border-bottom: 1px solid #F1F5F9;
+  background: #F8FAFC;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+.outline-back-link:hover {
+  background: #EFF6FF;
+  color: #1D4ED8;
+}
+
+.outline-course-meta {
+  padding: 10px 16px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #64748B;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid #F1F5F9;
+  background: #FFFFFF;
+}
+
+.outline-topics-scroll {
+  overflow-y: auto;
+  padding: 8px 0 14px;
+  flex: 1;
+}
+
+.outline-module-label {
+  padding: 10px 16px 4px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #94A3B8;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.outline-topic-link {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 16px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #334155;
+  text-decoration: none;
+  border-left: 3px solid transparent;
+  transition: all 0.16s ease;
+}
+.outline-topic-link:hover {
+  background: #F8FAFC;
+  color: #0F172A;
+}
+.outline-topic-link.active {
+  background: #EFF6FF;
+  color: #1D4ED8;
+  font-weight: 700;
+  border-left-color: #2563EB;
+}
+
+.mobile-outline-toggle {
+  display: none;
+  width: 100%;
+  margin-bottom: 12px;
+  justify-content: space-between;
+}
+
+/* ── Main Reading Card ────────────────────────────────────────────────────── */
 .lesson-article-card {
-  background-image:
-    linear-gradient(#FFFFFF, #FFFFFF),
-    linear-gradient(90deg, #2C1A0E, #8A6D3B, #D97706, #F59E0B, #2563EB, #3B82F6, #60A5FA, #3B82F6, #2563EB, #FDE68A, #F59E0B, #D97706, #8A6D3B, #2C1A0E);
-  background-origin: padding-box, border-box;
-  background-clip: padding-box, border-box;
-  background-size: 100% 100%, 300% 300%;
-  border: 2.5px solid transparent;
-  border-radius: var(--r-xl);
-  padding: 32px 36px;
-  box-shadow: 0 6px 24px rgba(37, 99, 235, 0.1), 0 2px 8px rgba(245, 158, 11, 0.08);
-  animation: movingGoldBrownBorder 4s linear infinite;
+  background: #FFFFFF;
+  border: 1.5px solid rgba(200, 160, 100, 0.28);
+  border-radius: 16px;
+  padding: 28px 36px 36px;
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.05);
+}
+
+.lesson-breadcrumb-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid #F1F5F9;
+  font-size: 13px;
+  color: #64748B;
+}
+.lesson-breadcrumb-path {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.lesson-breadcrumb-path a {
+  color: #64748B;
+  text-decoration: none;
+}
+.lesson-breadcrumb-path a:hover {
+  color: #2563EB;
+  text-decoration: underline;
+}
+
+.lesson-topic-nav-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .lesson-header {
-  border-bottom: 1px solid rgba(200, 160, 100, 0.18);
-  padding-bottom: 20px;
-  margin-bottom: 24px;
+  border-bottom: 1px solid #E2E8F0;
+  padding-bottom: 18px;
+  margin-bottom: 22px;
 }
 
 .lesson-meta-bar {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
 }
 
 .lesson-title {
   font-size: 26px;
   font-weight: 800;
-  color: #1C0E04;
+  color: #D96B27;
   letter-spacing: -0.02em;
-}
-
-/* ── Multi-Language Track Selector ────────────────────────────────────────── */
-.lesson-language-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 18px 0 24px;
-  padding: 12px 18px;
-  background: #FFFDF9;
-  border: 1.5px solid rgba(200, 160, 100, 0.28);
-  border-radius: 12px;
-  flex-wrap: wrap;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.03);
-}
-
-.btn-lang-track {
-  padding: 6px 14px;
-  border-radius: 8px;
-  font-size: 12.5px;
-  font-weight: 700;
-  border: 1.5px solid rgba(200, 160, 100, 0.3);
-  background: #FFFDF9;
-  color: #6B4226;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.btn-lang-track:hover {
-  border-color: #2563EB;
-  color: #2563EB;
-  transform: translateY(-1px);
-}
-.btn-lang-track.active {
-  background: linear-gradient(135deg, #2563EB, #1D4ED8);
-  color: #FFFFFF;
-  border-color: #1D4ED8;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+  margin: 0;
+  line-height: 1.25;
 }
 
 .lesson-subtopics {
   font-size: 13px;
-  color: #A07050;
+  color: #64748B;
   margin-top: 6px;
 }
 
-/* ── Content Typography ───────────────────────────────────────────────────── */
+/* ── 7-Page Stepper Bar ───────────────────────────────────────────────────── */
+.lesson-7page-stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  padding: 8px 10px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+}
+
+.page-step-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #475569;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.page-step-btn:hover {
+  background: #FFFFFF;
+  color: #1E293B;
+  border-color: #CBD5E1;
+  transform: translateY(-1px);
+}
+.page-step-btn.active {
+  background: linear-gradient(135deg, #2563EB, #1D4ED8);
+  color: #FFFFFF;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.3);
+}
+.page-step-num {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.08);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+}
+.page-step-btn.active .page-step-num {
+  background: rgba(255, 255, 255, 0.25);
+  color: #FFFFFF;
+}
+
+/* ── Active Page Stage ────────────────────────────────────────────────────── */
+.lesson-page-stage {
+  min-height: 440px;
+}
+
+.lesson-page-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+.lesson-page-indicator {
+  font-size: 12px;
+  font-weight: 800;
+  color: #2563EB;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+/* ── Textbook Prose Typography ────────────────────────────────────────────── */
 .lesson-prose {
-  font-size: 15px;
-  line-height: 1.75;
-  color: #3D2110;
+  font-size: 15.5px;
+  line-height: 1.82;
+  color: #1E293B;
 }
-
-.lesson-prose h2 {
-  font-size: 19px;
-  font-weight: 700;
-  color: #1C0E04;
-  margin: 28px 0 12px;
-  border-bottom: 1px solid rgba(200, 160, 100, 0.18);
-  padding-bottom: 6px;
+.lesson-prose h1, .lesson-prose h2 {
+  font-size: 21px;
+  font-weight: 800;
+  color: #0F172A;
+  margin: 24px 0 12px;
+  letter-spacing: -0.015em;
 }
-
 .lesson-prose h3 {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
-  color: #1C0E04;
-  margin: 20px 0 8px;
+  color: #1E293B;
+  margin: 22px 0 10px;
 }
-
+.lesson-prose h4 {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #334155;
+  margin: 16px 0 8px;
+}
 .lesson-prose p {
   margin-bottom: 16px;
 }
-
+.lesson-prose ul, .lesson-prose ol {
+  margin: 12px 0 18px 22px;
+}
+.lesson-prose li {
+  margin-bottom: 8px;
+}
 .lesson-prose code {
   font-family: var(--font-mono);
   font-size: 13px;
@@ -139,56 +295,177 @@
   padding: 2px 6px;
   border-radius: 4px;
 }
-
-/* ── Objectives Box ───────────────────────────────────────────────────────── */
-.objectives-card {
-  background-color: #FFF8F0;
-  border: 1px solid rgba(217, 119, 6, 0.25);
-  border-radius: var(--r-lg);
-  padding: 20px 24px;
-  margin: 20px 0 28px;
+.lesson-prose pre {
+  background: #1E1B18;
+  color: #F8FAFC;
+  padding: 16px 18px;
+  border-radius: 10px;
+  overflow-x: auto;
+  margin: 16px 0 20px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.lesson-prose pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+.lesson-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 18px 0 24px;
+  font-size: 13.5px;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.lesson-prose th {
+  background: #F8FAFC;
+  color: #0F172A;
+  font-weight: 700;
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1.5px solid #E2E8F0;
+}
+.lesson-prose td {
+  padding: 10px 14px;
+  border-bottom: 1px solid #F1F5F9;
+  color: #334155;
 }
 
-.objectives-title {
-  font-size: 14px;
-  font-weight: 700;
-  color: #B45309;
+/* ── Side-by-Side ByteXL Conceptual Comparison Diagram (Screenshot 2 Style) ── */
+.concept-diagram-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin: 24px 0 28px;
+}
+
+.concept-diagram-card {
+  border-radius: 14px;
+  border: 1.5px solid #E2E8F0;
+  background: #F8FAFC;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.concept-diagram-card.right {
+  background: linear-gradient(180deg, #F5F3FF 0%, #EFF6FF 100%);
+  border-color: #C7D2FE;
+}
+
+.diagram-card-head {
+  text-align: center;
+}
+.diagram-card-badge {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  margin-bottom: 10px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #E2E8F0;
+  color: #334155;
+  margin-bottom: 6px;
+}
+.concept-diagram-card.right .diagram-card-badge {
+  background: #DBEAFE;
+  color: #1D4ED8;
+}
+.diagram-card-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: #0F172A;
+}
+.diagram-card-sub {
+  font-size: 12px;
+  color: #64748B;
+  margin-top: 3px;
 }
 
-.objective-item {
+.diagram-flow-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 8px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 12px;
+}
+.diagram-flow-node {
+  flex: 1;
+  text-align: center;
+  padding: 8px 6px;
+  border-radius: 8px;
+  background: #F1F5F9;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #1E293B;
+}
+.diagram-flow-node.engine {
+  background: #DBEAFE;
+  color: #1E40AF;
+}
+.diagram-flow-node.out {
+  background: #DCFCE7;
+  color: #166534;
+}
+.diagram-flow-arrow {
+  font-weight: 800;
+  color: #64748B;
   font-size: 14px;
-  color: #1C0E04;
-  padding: 4px 0;
 }
 
-/* ── Runnable Code Demo Card (Warm Espresso IDE) ────────────────────────── */
+.diagram-3col-footer {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #CBD5E1;
+}
+.diagram-mini-stat {
+  background: #FFFFFF;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.diagram-mini-stat strong {
+  display: block;
+  color: #0F172A;
+  font-size: 11px;
+  margin-bottom: 2px;
+}
+.diagram-mini-stat span {
+  color: #475569;
+}
+
+/* ── Code Demo Cards ──────────────────────────────────────────────────────── */
 .code-demo-card {
-  border: 1px solid rgba(200, 150, 80, 0.2);
-  border-radius: var(--r-lg);
+  border: 1px solid rgba(200, 150, 80, 0.25);
+  border-radius: 12px;
   overflow: hidden;
-  margin: 24px 0;
+  margin: 20px 0;
   background-color: #2A1A0C;
-  box-shadow: 0 4px 18px rgba(100, 50, 0, 0.12);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
 }
-
 .code-demo-header {
   padding: 10px 18px;
   background-color: #231508;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
   border-bottom: 1px solid rgba(200, 150, 80, 0.15);
   color: #F5E6D3;
   font-size: 13px;
   font-weight: 600;
 }
-
 .code-demo-card pre {
   margin: 0;
   padding: 16px;
@@ -199,7 +476,6 @@
   line-height: 1.6;
   overflow-x: auto;
 }
-
 .demo-output-box {
   background-color: #160D04;
   border-top: 1px solid rgba(200, 150, 80, 0.15);
@@ -207,35 +483,95 @@
   font-family: var(--font-mono);
   font-size: 12.5px;
   color: #6EE7B7;
+  white-space: pre-wrap;
 }
 
-/* ── Lesson Sidebar / Quick Actions ───────────────────────────────────────── */
-.lesson-side-card {
-  background-image:
-    linear-gradient(#FFFFFF, #FFFFFF),
-    linear-gradient(90deg, #2C1A0E, #8A6D3B, #D97706, #F59E0B, #2563EB, #3B82F6, #60A5FA, #3B82F6, #2563EB, #FDE68A, #F59E0B, #D97706, #8A6D3B, #2C1A0E);
-  background-origin: padding-box, border-box;
-  background-clip: padding-box, border-box;
-  background-size: 100% 100%, 300% 300%;
-  border: 2.5px solid transparent;
-  border-radius: var(--r-xl);
-  padding: 24px;
-  box-shadow: 0 6px 20px rgba(37, 99, 235, 0.1), 0 2px 8px rgba(245, 158, 11, 0.08);
-  position: sticky;
-  top: 24px;
-  animation: movingGoldBrownBorder 4s linear infinite;
+/* ── Interactive Quizzes ──────────────────────────────────────────────────── */
+.lesson-quiz-container {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+.quiz-options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.quiz-option-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1.5px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #1E293B;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.quiz-option-btn:hover:not(:disabled) {
+  border-color: #2563EB;
+  background: #EFF6FF;
+}
+.quiz-option-btn.correct {
+  border-color: #10B981;
+  background: #ECFDF5;
+  color: #065F46;
+  font-weight: 600;
+}
+.quiz-option-btn.wrong {
+  border-color: #EF4444;
+  background: #FEF2F2;
+  color: #991B1B;
 }
 
-/* ── Downloadable PDF Study Guide Print Styles ────────────────────────────── */
+/* ── Bottom Page Turn Controls & Actions ──────────────────────────────────── */
+.lesson-bottom-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1.5px solid #E2E8F0;
+}
+
+.lesson-action-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+  padding: 16px 18px;
+  background: #FFFDF9;
+  border: 1px solid rgba(200, 160, 100, 0.25);
+  border-radius: 12px;
+}
+
+/* ── Print / Full 7-Page PDF Export ───────────────────────────────────────── */
+.pdf-print-all-pages,
+.pdf-watermark-header {
+  display: none;
+}
+
 @media print {
-  body {
-    background: #FFFFFF !important;
-    color: #000000 !important;
-  }
-  .sidebar, .topbar, .lesson-side-card, #btn-download-pdf, #btn-complete-lesson, #btn-practice-topic, .btn {
+  body { background: #FFFFFF !important; color: #000000 !important; }
+  .sidebar, .topbar, .lesson-outline-panel, .mobile-outline-toggle,
+  .lesson-breadcrumb-bar, .lesson-7page-stepper, .lesson-bottom-pager,
+  .lesson-action-strip, #lesson-page-stage, .btn {
     display: none !important;
   }
-  .app-shell, .main-area, .main-scroll-content, .page-content {
+  .pdf-watermark-header, .pdf-print-all-pages {
+    display: block !important;
+  }
+  .app-shell, .main-area, .main-scroll-content, .page-content, .lesson-book-shell {
     display: block !important;
     width: 100% !important;
     height: auto !important;
@@ -243,39 +579,43 @@
     padding: 0 !important;
     margin: 0 !important;
   }
-  .lesson-layout {
-    display: block !important;
-  }
   .lesson-article-card {
     border: none !important;
     box-shadow: none !important;
     padding: 0 !important;
-    animation: none !important;
   }
-  .code-demo-card pre {
-    background: #F8FAFC !important;
-    color: #0F172A !important;
-    border: 1px solid #CBD5E1 !important;
-  }
-  .demo-output-box {
-    background: #F1F5F9 !important;
-    color: #1E293B !important;
-    border: 1px solid #CBD5E1 !important;
-  }
-  .pdf-watermark-header {
-    display: block !important;
-    margin-bottom: 24px;
-    border-bottom: 2px solid #2563EB;
-    padding-bottom: 12px;
+  .pdf-page-break {
+    page-break-before: always;
+    margin-top: 24px;
+    padding-top: 12px;
+    border-top: 1px solid #CBD5E1;
   }
 }
 
-.pdf-watermark-header {
-  display: none;
-}
-
+/* ── Responsive Drawer / Mobile View ──────────────────────────────────────── */
 @media (max-width: 960px) {
-  .lesson-layout {
+  .lesson-book-shell {
+    grid-template-columns: 1fr;
+  }
+  .mobile-outline-toggle {
+    display: inline-flex;
+  }
+  .lesson-outline-panel {
+    display: none;
+    position: static;
+    max-height: 360px;
+    margin-bottom: 12px;
+  }
+  .lesson-outline-panel.mobile-open {
+    display: flex;
+  }
+  .lesson-article-card {
+    padding: 20px 18px 28px;
+  }
+  .concept-diagram-grid {
+    grid-template-columns: 1fr;
+  }
+  .diagram-3col-footer {
     grid-template-columns: 1fr;
   }
 }

@@ -30,6 +30,9 @@ def sync_curriculum_data(db):
             slug = top_data["slug"]
             existing = db.query(Topic).filter(Topic.slug == slug).first()
             if existing:
+                existing.order = top_data["order"]
+                existing.difficulty = top_data.get("difficulty", existing.difficulty)
+                existing.icon = top_data.get("icon", existing.icon)
                 existing.module_number = mod_num
                 existing.module_name = mod_name
                 existing.subtopics = top_data.get("subtopics", [])
@@ -61,8 +64,9 @@ def seed():
     try:
         existing_topic_count = db.query(Topic).count()
         if existing_topic_count > 0:
-            expected_count = sum(len(mod.get("topics", [])) for mod in CURRICULUM_MODULES)
-            if existing_topic_count < expected_count or os.environ.get("FORCE_CURRICULUM_SYNC") == "1":
+            expected_slugs = {top["slug"] for mod in CURRICULUM_MODULES for top in mod.get("topics", [])}
+            existing_slugs = {row[0] for row in db.query(Topic.slug).all()}
+            if not expected_slugs.issubset(existing_slugs) or os.environ.get("FORCE_CURRICULUM_SYNC") == "1":
                 print("[SEED] Syncing missing structured curriculum content...")
                 sync_curriculum_data(db)
             if db.query(User).filter(User.role == "student").count() == 0:

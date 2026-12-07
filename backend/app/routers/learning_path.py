@@ -6,6 +6,7 @@ from app.database import get_db
 from app.models.models import LearningPath, Topic, StudentKnowledge, User
 from app.routers.auth import get_current_user
 from app.curriculum.polyglot_curriculum import POLYGLOT_CURRICULUM
+from app.curriculum.lesson_7page_builder import build_7_page_lesson
 
 router = APIRouter(prefix="/api/learning-path", tags=["learning-path"])
 
@@ -115,6 +116,22 @@ def get_curriculum(
 
     all_topics = db.query(Topic).order_by(Topic.module_number, Topic.order).all()
 
+    # Ensure strictly Python curriculum topics are included & auto-sync all 21 if needed
+    python_slugs = set()
+    try:
+        from app.curriculum_data import CURRICULUM_MODULES
+        python_slugs = {top["slug"] for m in CURRICULUM_MODULES for top in m.get("topics", [])}
+        existing_py_slugs = {t.slug for t in all_topics if t.slug in python_slugs}
+        if len(existing_py_slugs) < len(python_slugs):
+            from app.seed_data import sync_curriculum_data
+            sync_curriculum_data(db)
+            all_topics = db.query(Topic).order_by(Topic.module_number, Topic.order).all()
+    except Exception as sync_err:
+        print(f"[CURRICULUM] Sync notice: {sync_err}")
+
+    if python_slugs:
+        all_topics = [t for t in all_topics if t.slug in python_slugs]
+
     # Group by module number
     modules_dict = {}
     for t in all_topics:
@@ -128,6 +145,9 @@ def get_curriculum(
             }
         
         k = knowledge_map.get(t.id)
+        raw_status = k.status if k else "available"
+        # Allow students to open and study all reading materials freely
+        effective_status = "available" if raw_status == "locked" else raw_status
         modules_dict[m_num]["topics"].append({
             "id": t.id,
             "name": t.name,
@@ -138,7 +158,7 @@ def get_curriculum(
             "order": t.order,
             "subtopics": t.subtopics or [],
             "learning_objectives": t.learning_objectives or [],
-            "status": k.status if k else ("available" if t.order == 1 else "locked"),
+            "status": effective_status,
             "mastery_score": round(k.mastery_score, 1) if k else 0.0,
             "lesson_completed": k.lesson_completed if k else False,
             "in_path": t.id in path_ids,
@@ -160,37 +180,69 @@ def get_topic_lesson(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Retrieve full structured lesson content for a specific topic."""
+    """Retrieve full structured 7-page lesson content, navigation outline, and practice links for a topic."""
+    req_course = (course or "").lower().strip()
+    if req_course == "c++":
+        req_course = "cpp"
+
+    # If user navigated to /lesson.html?course=c|cpp|java without a polyglot ID, start at first topic of that course
+    if req_course in ("c", "cpp", "java") and topic_id < 1000:
+        first_mods = POLYGLOT_CURRICULUM.get(req_course, [])
+        if first_mods and first_mods[0].get("topics"):
+            topic_id = first_mods[0]["topics"][0]["id"]
+
     # Check if this topic belongs to the Polyglot Curriculum (C, C++, Java)
     for lang, modules in POLYGLOT_CURRICULUM.items():
+        flat_topics = []
+        found_entry = None
         for mod in modules:
             for top in mod.get("topics", []):
+                outline_item = {
+                    "id": top["id"],
+                    "name": top["name"],
+                    "slug": top["slug"],
+                    "module_number": mod["module_number"],
+                    "module_name": mod["module_name"],
+                    "difficulty": top.get("difficulty", "intermediate"),
+                    "icon": top.get("icon", "💻"),
+                }
+                flat_topics.append(outline_item)
                 if top.get("id") == topic_id or str(top.get("id")) == str(topic_id):
-                    return {
-                        "id": top["id"],
-                        "name": top["name"],
-                        "slug": top["slug"],
-                        "course": lang,
-                        "description": top.get("subtopics", ["Systems Engineering"])[0] if top.get("subtopics") else top["name"],
-                        "difficulty": top.get("difficulty", "intermediate"),
-                        "icon": top.get("icon", "💻"),
-                        "module_number": mod["module_number"],
-                        "module_name": mod["module_name"],
-                        "subtopics": top.get("subtopics", []),
-                        "learning_objectives": top.get("learning_objectives", []),
-                        "lesson_content": top.get("lesson_content", {}),
-                        "status": "available",
-                        "mastery_score": 65.0,
-                        "lesson_completed": False,
-                        "practice_problems": [
-                            {
-                                "id": top["id"] * 10 + 1,
-                                "title": f"{top['name']} - Core Lab Exercise",
-                                "difficulty": top.get("difficulty", "medium"),
-                                "description": f"Write an idiomatic {lang.upper()} program solving core systems constraints in {top['name']}.",
-                            }
-                        ],
+                    found_entry = (mod, top, len(flat_topics) - 1)
+
+        if found_entry:
+            mod, top, idx = found_entry
+            enriched_lc = build_7_page_lesson(top, course=lang)
+            prev_top = flat_topics[idx - 1] if idx > 0 else None
+            next_top = flat_topics[idx + 1] if idx + 1 < len(flat_topics) else None
+            return {
+                "id": top["id"],
+                "name": top["name"],
+                "slug": top["slug"],
+                "course": lang,
+                "description": top.get("subtopics", ["Systems Engineering"])[0] if top.get("subtopics") else top["name"],
+                "difficulty": top.get("difficulty", "intermediate"),
+                "icon": top.get("icon", "💻"),
+                "module_number": mod["module_number"],
+                "module_name": mod["module_name"],
+                "subtopics": top.get("subtopics", []),
+                "learning_objectives": top.get("learning_objectives", []),
+                "lesson_content": enriched_lc,
+                "course_topics": flat_topics,
+                "prev_topic": prev_top,
+                "next_topic": next_top,
+                "status": "available",
+                "mastery_score": 0.0,
+                "lesson_completed": False,
+                "practice_problems": [
+                    {
+                        "id": top["id"] * 10 + 1,
+                        "title": f"{top['name']} - Core Lab Exercise",
+                        "difficulty": top.get("difficulty", "medium"),
+                        "description": f"Write an idiomatic {lang.upper()} program solving core systems constraints in {top['name']}.",
                     }
+                ],
+            }
 
     t = db.query(Topic).filter(Topic.id == topic_id).first()
     if not t:
@@ -210,15 +262,50 @@ def get_topic_lesson(
     )
 
     lesson_data = dict(t.lesson_content or {})
+    matched_topic_dict = {
+        "name": t.name,
+        "slug": t.slug,
+        "subtopics": t.subtopics or [],
+        "learning_objectives": t.learning_objectives or [],
+        "lesson_content": lesson_data,
+    }
     try:
         from app.curriculum_data import CURRICULUM_MODULES
         for mod in CURRICULUM_MODULES:
             for top in mod.get("topics", []):
-                if top.get("slug") == t.slug and top.get("lesson_content"):
-                    lesson_data = {**lesson_data, **top["lesson_content"]}
+                if top.get("slug") == t.slug:
+                    matched_topic_dict["subtopics"] = top.get("subtopics") or matched_topic_dict["subtopics"]
+                    matched_topic_dict["learning_objectives"] = top.get("learning_objectives") or matched_topic_dict["learning_objectives"]
+                    if top.get("lesson_content"):
+                        matched_topic_dict["lesson_content"] = {**lesson_data, **top["lesson_content"]}
                     break
     except Exception:
         pass
+
+    enriched_python_lc = build_7_page_lesson(matched_topic_dict, course="python")
+
+    all_py_topics = db.query(Topic).order_by(Topic.module_number, Topic.order).all()
+    try:
+        from app.curriculum_data import CURRICULUM_MODULES
+        py_slugs = {top["slug"] for m in CURRICULUM_MODULES for top in m.get("topics", [])}
+        all_py_topics = [pt for pt in all_py_topics if pt.slug in py_slugs]
+    except Exception:
+        pass
+    py_outline = [
+        {
+            "id": pt.id,
+            "name": pt.name,
+            "slug": pt.slug,
+            "module_number": pt.module_number or 1,
+            "module_name": pt.module_name or "Module",
+            "difficulty": pt.difficulty or "beginner",
+            "icon": pt.icon or "📚",
+        }
+        for pt in all_py_topics
+    ]
+    cur_idx = next((i for i, item in enumerate(py_outline) if item["id"] == t.id), 0)
+    prev_py = py_outline[cur_idx - 1] if cur_idx > 0 else None
+    next_py = py_outline[cur_idx + 1] if cur_idx + 1 < len(py_outline) else None
 
     return {
         "id": t.id,
@@ -230,10 +317,13 @@ def get_topic_lesson(
         "icon": t.icon,
         "module_number": t.module_number,
         "module_name": t.module_name,
-        "subtopics": t.subtopics or [],
-        "learning_objectives": t.learning_objectives or [],
-        "lesson_content": lesson_data,
-        "status": k.status if k else "available",
+        "subtopics": matched_topic_dict["subtopics"],
+        "learning_objectives": matched_topic_dict["learning_objectives"],
+        "lesson_content": enriched_python_lc,
+        "course_topics": py_outline,
+        "prev_topic": prev_py,
+        "next_topic": next_py,
+        "status": "available" if (not k or k.status == "locked") else k.status,
         "mastery_score": round(k.mastery_score, 1) if k else 0.0,
         "lesson_completed": k.lesson_completed if k else False,
         "practice_problems": [
@@ -255,6 +345,16 @@ def complete_topic_lesson(
     current_user: User = Depends(get_current_user),
 ):
     """Mark lesson study complete and update progression status."""
+    # Polyglot C / C++ / Java virtual topic IDs (>= 1000) are not stored in SQL `topics` FK table
+    if topic_id >= 1000 or not db.query(Topic).filter(Topic.id == topic_id).first():
+        return {
+            "success": True,
+            "topic_id": topic_id,
+            "status": "completed",
+            "mastery_score": 100.0,
+            "lesson_completed": True,
+        }
+
     k = (
         db.query(StudentKnowledge)
         .filter(StudentKnowledge.user_id == current_user.id, StudentKnowledge.topic_id == topic_id)

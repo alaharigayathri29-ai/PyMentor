@@ -1060,3 +1060,31 @@ java -XX:+UseZGC -XX:+ZGenerational -jar application.jar
         }
     ]
 }
+
+
+def _merge_polyglot_expansions() -> None:
+    from app.curriculum.c_curriculum_extra import C_EXTRA_TOPICS_BY_MODULE
+    from app.curriculum.cpp_curriculum_extra import CPP_EXTRA_TOPICS_BY_MODULE
+    from app.curriculum.java_curriculum_extra import JAVA_EXTRA_TOPICS_BY_MODULE
+
+    expansions = {
+        "c": C_EXTRA_TOPICS_BY_MODULE,
+        "cpp": CPP_EXTRA_TOPICS_BY_MODULE,
+        "java": JAVA_EXTRA_TOPICS_BY_MODULE,
+    }
+    for lang, extra_map in expansions.items():
+        mods = POLYGLOT_CURRICULUM.get(lang, [])
+        order_counter = 1
+        for mod in mods:
+            m_num = mod["module_number"]
+            existing_ids = {t["id"] for t in mod["topics"]}
+            for ex in extra_map.get(m_num, []):
+                if ex["id"] not in existing_ids:
+                    mod["topics"].append(ex)
+            mod["topics"].sort(key=lambda t: (t.get("order", 99), t["id"]))
+            for t in mod["topics"]:
+                t["order"] = order_counter
+                order_counter += 1
+
+
+_merge_polyglot_expansions()
