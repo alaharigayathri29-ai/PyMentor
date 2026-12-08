@@ -4,9 +4,13 @@ __pycache__/
 *$py.class
 *.so
 
-# Environments
+# Environments & Local Databases
 .env
 .venv
+*.db
+*.sqlite
+*.sqlite3
+backend/ai_mentor.db
 env/
 venv/
 ENV/

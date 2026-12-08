@@ -35,6 +35,19 @@ export async function requireAuth(options = { requireAdmin: false }) {
 
     return user;
   } catch (err) {
+    // NEVER delete saved login tokens on transient cold-start timeouts or 503 errors
+    const isAuthFailure = err && (err.status === 401 || err.isAuthError);
+    if (!isAuthFailure) {
+      const cached = getUser();
+      if (cached && cached.username) {
+        showToast('Server is waking up — using cached session while reconnecting…', 'info');
+        if (options.requireAdmin && cached.role !== 'admin') {
+          window.location.replace('/dashboard.html');
+          return null;
+        }
+        return cached;
+      }
+    }
     clearToken();
     sessionStorage.setItem('redirectAfterLogin', window.location.pathname + window.location.search);
     window.location.replace('/login.html');

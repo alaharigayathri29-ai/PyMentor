@@ -135,6 +135,7 @@ def api_health():
     return {
         "status": "healthy" if db_ok else "degraded",
         "database": "connected" if db_ok else f"error: {db_detail}",
+        "backend": settings.get_database_backend_label(),
     }
 
 

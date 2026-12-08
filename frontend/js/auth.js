@@ -19,8 +19,11 @@ export function initLogin() {
       const dest = sessionStorage.getItem('redirectAfterLogin') || (user.role === 'admin' ? '/admin/dashboard.html' : '/dashboard.html');
       sessionStorage.removeItem('redirectAfterLogin');
       window.location.replace(dest);
-    }).catch(() => {
-      clearToken();
+    }).catch((err) => {
+      // Only clear token on real 401 unauthorized; preserve token during cold-start wakeups
+      if (err && (err.status === 401 || err.isAuthError)) {
+        clearToken();
+      }
     });
   }
 

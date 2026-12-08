@@ -37,8 +37,21 @@ class Settings(BaseSettings):
     )
 
     def get_database_url(self) -> str:
+        # Support common Render env-var key typos/variants if DATABASE_URL wasn't matched directly
+        raw = self.DATABASE_URL
+        if raw.startswith("sqlite:///"):
+            for alt_key in (
+                "DATABASE_URL", "database_url",
+                "DATABSE_URL", "databse_url",
+                "SUPABASE_DATABASE_URL", "SUPABASE_DB_URL",
+            ):
+                val = os.environ.get(alt_key)
+                if val and val.strip():
+                    raw = val
+                    break
+
         # Clean whitespace and accidental surrounding quotes from Render/env inputs
-        url = (self.DATABASE_URL or "").strip().strip('"').strip("'")
+        url = (raw or "").strip().strip('"').strip("'")
         # Convert legacy postgres:// to postgresql:// (Render PostgreSQL standard)
         if url.startswith("postgres://"):
             url = url.replace("postgres://", "postgresql://", 1)
@@ -58,6 +71,16 @@ class Settings(BaseSettings):
                 "Use the Supabase IPv4 Session Pooler URL (aws-0-<region>.pooler.supabase.com:5432) instead."
             )
         return url
+
+    def get_database_backend_label(self) -> str:
+        url = (self.DATABASE_URL or "").lower()
+        if url.startswith("sqlite"):
+            return "sqlite (ephemeral on Render)"
+        if "supabase" in url:
+            return "supabase-postgresql"
+        if url.startswith("postgresql"):
+            return "postgresql"
+        return "unknown"
 
 
 settings = Settings()

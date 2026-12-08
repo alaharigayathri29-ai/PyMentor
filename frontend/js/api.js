@@ -44,15 +44,18 @@ export function getUser() {
   }
 }
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = 60000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(url, { ...options, signal: controller.signal });
   } catch (err) {
     if (err && err.name === 'AbortError') {
-      throw new Error('Server request timed out. If Render is waking up or Supabase is paused, wait a few seconds and try again.');
+      const e = new Error('Server request timed out while waking up Render/Supabase. Please try again in a few seconds.');
+      e.isTransient = true;
+      throw e;
     }
+    if (err) err.isTransient = true;
     throw err;
   } finally {
     clearTimeout(timer);
@@ -71,7 +74,10 @@ export async function apiFetch(path, options = {}) {
   if (res.status === 401) {
     clearToken();
     window.dispatchEvent(new CustomEvent('auth:expired'));
-    throw new Error('Session expired or unauthorized. Please sign in again.');
+    const err = new Error('Session expired or unauthorized. Please sign in again.');
+    err.status = 401;
+    err.isAuthError = true;
+    throw err;
   }
 
   if (!res.ok) {
@@ -80,7 +86,10 @@ export async function apiFetch(path, options = {}) {
       const body = await res.json();
       detail = body.detail || detail;
     } catch {}
-    throw new Error(detail);
+    const err = new Error(detail);
+    err.status = res.status;
+    err.isTransient = res.status >= 500;
+    throw err;
   }
 
   const text = await res.text();
@@ -94,7 +103,10 @@ export async function apiFormPost(path, formData) {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.detail || `HTTP ${res.status}`);
+    const err = new Error(body.detail || `HTTP ${res.status}`);
+    err.status = res.status;
+    err.isTransient = res.status >= 500;
+    throw err;
   }
   return res.json();
 }

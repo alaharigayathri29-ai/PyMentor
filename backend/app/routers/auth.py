@@ -51,16 +51,21 @@ def require_admin(current_user: User = Depends(get_current_user)) -> User:
 
 @router.post("/register", response_model=UserOut, status_code=201)
 def register(data: UserRegister, db: Session = Depends(get_db)):
-    if auth_service.get_user_by_username(db, data.username):
+    from sqlalchemy import func
+    clean_username = (data.username or "").strip()
+    clean_email = (data.email or "").strip().lower()
+    if not clean_username:
+        raise HTTPException(status_code=400, detail="Username is required")
+    if auth_service.get_user_by_username(db, clean_username):
         raise HTTPException(status_code=400, detail="Username already taken")
-    if db.query(User).filter(User.email == data.email).first():
+    if db.query(User).filter(func.lower(User.email) == clean_email).first():
         raise HTTPException(status_code=400, detail="Email already registered")
     if len(data.password) < 6:
         raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
 
     user = User(
-        username=data.username,
-        email=data.email,
+        username=clean_username,
+        email=clean_email,
         hashed_password=auth_service.get_password_hash(data.password),
         role="student",
     )
