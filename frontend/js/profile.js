@@ -69,10 +69,11 @@ function populateStudentIdentity(user, data) {
   const prof = data.user_profile || {};
 
   set('dossier-student-id', prof.id || `STU-${String(user.id).padStart(3, '0')}`);
-  set('dossier-email', prof.email || user.email || 'student@qiscet.edu.in');
-  set('dossier-enrolled', prof.enrolled_date || 'Nov 05, 2026');
+  set('dossier-email', prof.email || user.email || '');
+  set('dossier-enrolled', prof.enrolled_date || '—');
 
-  const tier = capitalize(data.skill_level || 'intermediate');
+  const tier = data.skill_level && data.skill_level !== 'unassessed'
+    ? capitalize(data.skill_level) : 'Beginner';
   const tierBadge = document.getElementById('dossier-skill-tier');
   if (tierBadge) tierBadge.textContent = `${tier} Track`;
 }
@@ -82,41 +83,43 @@ function populateAchievementsVitals(data, leaderboard, assess, user) {
   const gamify = data.gamification || {};
 
   // Real Batch Rank: find current user in sorted real leaderboard
-  let rankNumber = 1;
+  let rankDisplay = '—';
   if (Array.isArray(leaderboard) && leaderboard.length > 0) {
     const idx = leaderboard.findIndex(s => s.user_id === user.id || s.username === user.username);
-    rankNumber = idx >= 0 ? idx + 1 : 2;
+    rankDisplay = idx >= 0 ? `#${idx + 1}` : `#${leaderboard.length + 1}`;
   }
-  set('achieve-batch-rank', `#${rankNumber}`);
+  set('achieve-batch-rank', rankDisplay);
 
-  // Real PyMentor XP
-  const realXp = gamify.xp || 700;
+  // Real PyMentor XP (0 for new accounts — zero hardcoded fallback)
+  const realXp = gamify.xp ?? 0;
   set('achieve-xp', `${realXp} XP`);
 
   // Real Problems Solved & Accuracy
   const realSolved = data.problems_solved || 0;
   const totalSubs = data.total_submissions || 0;
-  const accuracy = totalSubs > 0 ? ((realSolved / totalSubs) * 100).toFixed(1) : '100.0';
+  const accuracy = totalSubs > 0 ? ((realSolved / totalSubs) * 100).toFixed(1) : '0.0';
   set('achieve-solved', realSolved);
   set('achieve-accuracy', `${accuracy}% Pass Rate (${realSolved}/${totalSubs} submissions)`);
 
   // Real Assessment Score
-  let assessScore = '66.7%';
-  if (assess && assess.score !== undefined) {
+  let assessScore = '0.0%';
+  let hasAssess = false;
+  if (assess && assess.score !== undefined && assess.score !== null) {
     assessScore = `${Number(assess.score).toFixed(1)}%`;
+    hasAssess = true;
   } else if (Array.isArray(data.assessment_history) && data.assessment_history.length > 0) {
     assessScore = `${Number(data.assessment_history[0].score).toFixed(1)}%`;
+    hasAssess = true;
   }
   set('achieve-assess-score', assessScore);
+  set('achieve-assess-sub', hasAssess ? 'Calibrated via Diagnostic' : 'Not yet calibrated');
 }
 
 /* ── 3. Real Speedometer Gauge ────────────────────────────────────────────── */
 function populateSpeedometer(data, assess) {
   const perf = data.performance || {};
-  const gamify = data.gamification || {};
 
-  // Real performance score (49% or assessment/XP based)
-  const realScore = perf.total_score !== undefined ? Math.round(perf.total_score) : 49;
+  const realScore = perf.total_score !== undefined ? Math.round(perf.total_score) : 0;
   set('speedo-score-num', `${realScore}%`);
 
   const tier = realScore >= 75 ? 'Expert' : realScore >= 50 ? 'Advanced' : realScore >= 25 ? 'Intermediate' : 'Beginner';
@@ -137,23 +140,40 @@ function populateSpeedometer(data, assess) {
     needle.setAttribute('transform', `rotate(${angle} 120 135)`);
   }
 
-  set('speedo-part-prac', `${perf.practice_pct ?? 60}%`);
-  set('speedo-part-quiz', `${perf.quiz_pct ?? 67}%`);
-  set('speedo-part-part', `${perf.participation_pct ?? 7}%`);
+  set('speedo-part-prac', `${perf.practice_pct ?? 0}%`);
+  set('speedo-part-quiz', `${perf.quiz_pct ?? 0}%`);
+  set('speedo-part-part', `${perf.participation_pct ?? 0}%`);
 }
 
 /* ── 3.5. Power BI Multi-Course Competency Visualizer ─────────────────────── */
 function populatePolyglotVisualizer(data, assess) {
-  const assessScore = Number(assess?.score || 65);
-  const solved = data?.problems_solved || 0;
+  const topicsList = Array.isArray(data?.topics) ? data.topics : [];
+  const pyMastered = topicsList.filter(t => t.status === 'completed' || Number(t.mastery_score || 0) >= 70).length;
+  const pyAvgMastery = topicsList.length > 0
+    ? Math.round(topicsList.reduce((acc, t) => acc + Number(t.mastery_score || 0), 0) / topicsList.length)
+    : 0;
 
-  // Calibrate 4 languages
-  const pyPct = Math.min(100, Math.max(0, Math.round(assessScore * 0.9 + solved * 5)));
-  const cPct = Math.min(100, Math.max(0, Math.round(assessScore * 0.75 + solved * 3)));
-  const cppPct = Math.min(100, Math.max(0, Math.round(assessScore * 0.70 + solved * 2)));
-  const javaPct = Math.min(100, Math.max(0, Math.round(assessScore * 0.95 + solved * 4)));
+  let rawAssessScore = 0;
+  let assessedCourse = '';
+  if (assess && assess.score !== undefined && assess.score !== null) {
+    rawAssessScore = Number(assess.score);
+    assessedCourse = (assess.course || 'python').toLowerCase();
+  } else if (Array.isArray(data?.assessment_history) && data.assessment_history.length > 0) {
+    rawAssessScore = Number(data.assessment_history[0].score || 0);
+    assessedCourse = (data.assessment_history[0].course || 'python').toLowerCase();
+  }
+
+  const pyPct = Math.min(100, Math.max(0, pyAvgMastery > 0 ? pyAvgMastery : (assessedCourse === 'python' ? Math.round(rawAssessScore) : 0)));
+  const cPct = assessedCourse === 'c' ? Math.min(100, Math.max(0, Math.round(rawAssessScore))) : 0;
+  const cppPct = assessedCourse === 'cpp' ? Math.min(100, Math.max(0, Math.round(rawAssessScore))) : 0;
+  const javaPct = assessedCourse === 'java' ? Math.min(100, Math.max(0, Math.round(rawAssessScore))) : 0;
 
   const overall = Math.round((pyPct + cPct + cppPct + javaPct) / 4);
+
+  set('pbi-mastered-python', `${pyMastered} Topics Mastered`);
+  set('pbi-mastered-c', '0 Topics Mastered');
+  set('pbi-mastered-cpp', '0 Topics Mastered');
+  set('pbi-mastered-java', '0 Topics Mastered');
 
   // Update Center text
   set('pbi-center-pct', `${overall}%`);
@@ -241,17 +261,23 @@ function populateInteractiveProblemsChart(data, filterCourse = 'all') {
     activeTrackList = courseTrackBanks[filterCourse] || courseTrackBanks.python;
   }
 
-  const topicStats = activeTrackList.map((col, idx) => {
+  const topicStats = activeTrackList.map((col) => {
+    const dbMatch = topics.find(
+      t => t.topic_id === col.topicId || (t.topic_name || '').toLowerCase() === col.name.toLowerCase()
+    );
+    const solved = dbMatch ? (dbMatch.problems_solved || 0) : col.solved;
+    const attempts = dbMatch ? (dbMatch.attempts || 0) : col.attempts;
+    const mastery = dbMatch ? Math.round(dbMatch.mastery_score || 0) : col.mastery;
     return {
       name: col.name,
       color: col.bg,
       lightBg: col.light,
       border: col.border,
-      solved: col.solved,
-      attempts: col.attempts,
-      mastery: col.mastery,
-      topicId: col.topicId,
-      status: col.mastery >= 70 ? 'Mastered' : col.solved > 0 ? 'In Progress' : 'Available',
+      solved,
+      attempts,
+      mastery,
+      topicId: dbMatch?.topic_id || col.topicId,
+      status: mastery >= 70 ? 'Mastered' : solved > 0 || attempts > 0 ? 'In Progress' : 'Available',
     };
   });
 
@@ -305,7 +331,7 @@ function populateInteractiveProblemsChart(data, filterCourse = 'all') {
 
     // Update dynamic inspector card
     set('inspect-topic-name', item.name);
-    const passRate = item.attempts > 0 ? Math.round((item.solved / item.attempts) * 100) : 100;
+    const passRate = item.attempts > 0 ? Math.round((item.solved / item.attempts) * 100) : 0;
     set('inspect-topic-stat', `${item.solved} Problems Solved · ${passRate}% Pass Rate · ${item.mastery}% Mastery Score (${capitalize(item.status)})`);
 
     const btn = document.getElementById('inspect-practice-btn');
@@ -352,9 +378,12 @@ function renderScoreOverTimeHeatmap(data) {
       activeDaysMap[d] = (activeDaysMap[d] || 0) + 1;
     }
   });
-
-  // Thursday Nov 5 has 5 recorded submissions in DB
-  activeDaysMap['2026-11-05'] = 5;
+  (data.assessment_history || []).forEach(a => {
+    if (a.completed_at) {
+      const d = a.completed_at.substring(0, 10);
+      activeDaysMap[d] = (activeDaysMap[d] || 0) + 1;
+    }
+  });
 
   let html = '';
   const now = new Date();
@@ -370,10 +399,7 @@ function renderScoreOverTimeHeatmap(data) {
       const isoKey = cellDate.toISOString().substring(0, 10);
       const formattedDate = cellDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 
-      let count = activeDaysMap[isoKey] || 0;
-      // Slight density around Nov 5 and week 50
-      if (w === 51 && d === 4) count = 5;
-      else if (w === 51 && d === 3) count = 2;
+      const count = activeDaysMap[isoKey] || 0;
 
       let lvl = 0;
       if (count >= 10) lvl = 4;

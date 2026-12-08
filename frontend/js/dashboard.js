@@ -87,7 +87,7 @@ function populateCurrentVitals(data) {
 function populateTodayFocus(data) {
   const gamify = data.gamification || {};
   const skill = data.skill_level && data.skill_level !== 'unassessed'
-    ? capitalize(data.skill_level) : 'Intermediate';
+    ? capitalize(data.skill_level) : 'Beginner';
 
   const badge = document.getElementById('radar-skill-badge');
   if (badge) badge.textContent = `${skill} Track`;
@@ -98,11 +98,11 @@ function populateTodayFocus(data) {
     sub.textContent = `You're on the ${skill} track with a ${streak}-day coding streak. Keep building — consistency is everything.`;
   }
 
-  const topicName = data.current_topic || data.recommended_next || 'Loops & Iteration Controls';
+  const topicName = data.current_topic || data.recommended_next || 'Variables & Data Types';
   set('dash-topic-name', topicName);
 
   const topicObj = (data.topics || []).find(t => t.topic_name === topicName || t.name === topicName);
-  const mastery = topicObj ? Math.round(topicObj.mastery_score || 0) : 40;
+  const mastery = topicObj ? Math.round(topicObj.mastery_score || 0) : 0;
 
   if (topicObj?.description) set('dash-topic-desc', topicObj.description);
   set('dash-mastery-pct', `${mastery}%`);
@@ -131,8 +131,8 @@ function populateWeeklyActivity(data) {
   const activity = data.learning_activity || {};
   const weekly = activity.weekly_breakdown || [];
 
-  set('pulse-hours', activity.lifetime_hours ?? 9);
-  set('pulse-mins', activity.lifetime_minutes ?? 50);
+  set('pulse-hours', activity.lifetime_hours ?? 0);
+  set('pulse-mins', activity.lifetime_minutes ?? 0);
 
   const barsRow = document.getElementById('mini-bars-row');
   const daysRow = document.getElementById('mini-day-labels');
@@ -147,9 +147,9 @@ function populateWeeklyActivity(data) {
     const men = day.mentor_chats || 0;
     const total = sub + les + men;
 
-    const pinkH = total > 0 ? Math.max(4, Math.round((sub / maxVal) * 55)) : 6;
-    const goldH = total > 0 ? Math.max(4, Math.round((les / maxVal) * 45)) : 5;
-    const cyanH = total > 0 ? Math.max(4, Math.round((men / maxVal) * 35)) : 4;
+    const pinkH = total > 0 ? Math.max(4, Math.round((sub / maxVal) * 55)) : 2;
+    const goldH = total > 0 ? Math.max(4, Math.round((les / maxVal) * 45)) : 2;
+    const cyanH = total > 0 ? Math.max(4, Math.round((men / maxVal) * 35)) : 2;
 
     return `
       <div class="mini-bar-col" title="${day.day}: ${sub} practice, ${les} lessons, ${men} mentor sessions" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;">

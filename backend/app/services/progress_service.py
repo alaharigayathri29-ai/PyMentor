@@ -21,6 +21,20 @@ LEVEL_RANGES: Dict[str, tuple] = {
 
 # ── Learning Path ─────────────────────────────────────────────────────────────
 
+def _get_python_topics(db: Session) -> List[Topic]:
+    """Return ordered Python curriculum topics, excluding leftover polyglot placeholder rows."""
+    all_topics: List[Topic] = db.query(Topic).order_by(Topic.module_number, Topic.order).all()
+    try:
+        from app.curriculum_data import CURRICULUM_MODULES
+        py_slugs = {top["slug"] for m in CURRICULUM_MODULES for top in m.get("topics", [])}
+        filtered = [t for t in all_topics if t.slug in py_slugs]
+        if filtered:
+            return filtered
+    except Exception:
+        pass
+    return all_topics
+
+
 def create_learning_path(
     db: Session, user_id: int, skill_level: str, topic_scores: Dict[str, float]
 ) -> LearningPath:
@@ -31,8 +45,8 @@ def create_learning_path(
     # Remove old path for this user
     db.query(LearningPath).filter(LearningPath.user_id == user_id).delete()
 
-    all_topics: List[Topic] = db.query(Topic).order_by(Topic.order).all()
-    start_order, end_order = LEVEL_RANGES.get(skill_level, (1, 6))
+    all_topics: List[Topic] = _get_python_topics(db)
+    start_order, end_order = LEVEL_RANGES.get(skill_level, (1, 21))
 
     for topic in all_topics:
         existing = (
@@ -164,7 +178,7 @@ def get_progress_summary(db: Session, user_id: int) -> Dict:
     if not lp:
         lp = create_learning_path(db, user_id, "beginner", {})
 
-    all_topics: List[Topic] = db.query(Topic).order_by(Topic.order).all()
+    all_topics: List[Topic] = _get_python_topics(db)
 
     knowledge_map: Dict[int, StudentKnowledge] = {
         k.topic_id: k
@@ -302,7 +316,7 @@ def get_progress_summary(db: Session, user_id: int) -> Dict:
         if knowledge_map.get(t.id) and knowledge_map[t.id].mastery_score >= MASTERY_THRESHOLD
     ]
 
-    total_xp = (completed * 150) + (pass_count * 75) + (sub_count * 25) + (200 if has_assessment else 50)
+    total_xp = (completed * 150) + (pass_count * 75) + (sub_count * 25) + (200 if has_assessment else 0)
 
     badges = [
         {
@@ -502,7 +516,7 @@ def get_progress_summary(db: Session, user_id: int) -> Dict:
     # Top module hours breakdown for display pills under activity chart
     top_module_pills = []
     for em in enrolled_modules[:3]:
-        mod_hours = round(max(1.0, (em["completed_count"] * 2.5) + (em["average_score"] * 0.1)), 1)
+        mod_hours = round((em["completed_count"] * 2.5) + (em["average_score"] * 0.05), 1)
         top_module_pills.append({
             "title": em["title"],
             "hours": f"{mod_hours:g} Hours",
@@ -515,13 +529,13 @@ def get_progress_summary(db: Session, user_id: int) -> Dict:
     if total_perf_score == 0 and overall_pct > 0:
         total_perf_score = overall_pct
 
-    # Performance trend curve points (6 monthly points)
+    # Performance trend curve points (proportional to real score; 0 for brand-new accounts)
     trend_curve = [
-        {"month": "Jan", "score": max(15, round(total_perf_score * 0.50))},
-        {"month": "Feb", "score": max(22, round(total_perf_score * 0.62))},
-        {"month": "Mar", "score": max(35, round(total_perf_score * 0.74))},
-        {"month": "Apr", "score": max(48, round(total_perf_score * 0.85))},
-        {"month": "May", "score": max(60, round(total_perf_score * 0.94))},
+        {"month": "Jan", "score": round(total_perf_score * 0.50)},
+        {"month": "Feb", "score": round(total_perf_score * 0.62)},
+        {"month": "Mar", "score": round(total_perf_score * 0.74)},
+        {"month": "Apr", "score": round(total_perf_score * 0.85)},
+        {"month": "May", "score": round(total_perf_score * 0.94)},
         {"month": "Jun", "score": round(total_perf_score)},
     ]
 
@@ -582,7 +596,7 @@ def get_leaderboard(db: Session, limit: int = 10) -> List[Dict]:
 
         sub_count = len(subs)
         pass_count = sum(1 for sub in subs if (sub.score or 0) >= 70)
-        xp = (completed_topics * 150) + (pass_count * 75) + (sub_count * 25) + (200 if attempt else 50)
+        xp = (completed_topics * 150) + (pass_count * 75) + (sub_count * 25) + (200 if attempt else 0)
 
         leaderboard.append({
             "user_id": s.id,

@@ -79,9 +79,9 @@
 
       <div class="sidebar-footer">
         <div class="user-card" id="sidebar-user-card" onclick="window.location.href='/profile.html'" title="View Full Student Profile">
-          <div class="user-avatar" id="sidebar-avatar">H</div>
+          <div class="user-avatar" id="sidebar-avatar">S</div>
           <div style="min-width:0;flex:1;">
-            <div class="user-name" id="sidebar-username">Honey_qis</div>
+            <div class="user-name" id="sidebar-username">Student</div>
             <div class="user-role" id="sidebar-role">STUDENT · QISCET</div>
           </div>
         </div>
@@ -97,7 +97,7 @@
         <div class="topbar-left">
           <div>
             <h2 class="topbar-title">Student Learning Dashboard</h2>
-            <div style="font-size:12px;color:var(--text-300);margin-top:1px;" id="dash-date-display">Sunday, November 8, 2026</div>
+            <div style="font-size:12px;color:var(--text-300);margin-top:1px;" id="dash-date-display">Today</div>
           </div>
           <span id="role-mode-badge" class="badge badge-blue" style="margin-left:4px;">Student Portal</span>
         </div>
@@ -120,8 +120,8 @@
             border-radius: var(--r-full); padding: 4px 14px 4px 4px;
             cursor: pointer; transition: all 0.2s var(--ease);
           " onclick="window.location.href='/profile.html'" title="Open Complete Student Profile Dossier">
-            <div class="user-avatar" id="topbar-avatar" style="width:32px;height:32px;font-size:12.5px;">H</div>
-            <span id="topbar-username" style="font-size:13px;font-weight:700;color:#1C0E04;">Honey_qis</span>
+            <div class="user-avatar" id="topbar-avatar" style="width:32px;height:32px;font-size:12.5px;">S</div>
+            <span id="topbar-username" style="font-size:13px;font-weight:700;color:#1C0E04;">Student</span>
           </div>
         </div>
       </header>
@@ -132,12 +132,12 @@
           <!-- 1. Daily Action Welcome Strip -->
           <div class="welcome-strip">
             <div class="welcome-text">
-              <div class="welcome-greeting" id="dash-greeting-time">Good afternoon</div>
+              <div class="welcome-greeting" id="dash-greeting-time">Welcome</div>
               <div class="welcome-heading">
-                Welcome back, <span id="dash-student-name">Honey_qis</span>! 👋
+                Welcome back, <span id="dash-student-name">Student</span>! 👋
               </div>
               <div class="welcome-subtext" id="dash-welcome-sub">
-                You're currently on the Intermediate track. Continue your next lesson to maintain your momentum.
+                Continue your next lesson or diagnostic assessment to build your coding momentum.
               </div>
             </div>
             <div class="welcome-actions">
@@ -190,23 +190,23 @@
             <div class="learning-radar">
               <div class="radar-header">
                 <div class="radar-title">🎯 Today's Focus</div>
-                <span class="radar-badge" id="radar-skill-badge">Intermediate Track</span>
+                <span class="radar-badge" id="radar-skill-badge">Beginner Track</span>
               </div>
 
               <!-- Current Topic -->
               <div class="current-topic-block">
                 <div class="topic-label">ACTIVE TOPIC</div>
-                <div class="topic-name" id="dash-topic-name">Loops & Iteration Controls</div>
+                <div class="topic-name" id="dash-topic-name">Loading active topic…</div>
                 <div class="topic-description" id="dash-topic-desc">
-                  Master for/while loops, nested iteration, break/continue statements, and algorithmic logic.
+                  Start your first lesson or assessment to unlock your personalized focus track.
                 </div>
 
                 <div class="mastery-row">
                   <span class="mastery-label">Topic Mastery</span>
-                  <span class="mastery-pct" id="dash-mastery-pct">40%</span>
+                  <span class="mastery-pct" id="dash-mastery-pct">0%</span>
                 </div>
                 <div class="mastery-bar">
-                  <div class="mastery-bar-fill" id="dash-mastery-fill" style="width:40%;"></div>
+                  <div class="mastery-bar-fill" id="dash-mastery-fill" style="width:0%;"></div>
                 </div>
               </div>
 
@@ -249,8 +249,8 @@
                 </div>
 
                 <div class="pulse-time" style="margin-bottom:16px;">
-                  <span id="pulse-hours">9</span><span>h</span>
-                  <span id="pulse-mins" style="margin-left:4px;">50</span><span>m</span>
+                  <span id="pulse-hours">0</span><span>h</span>
+                  <span id="pulse-mins" style="margin-left:4px;">0</span><span>m</span>
                   <span style="font-size:12px;color:var(--text-300);margin-left:8px;font-weight:500;">recorded study time</span>
                 </div>
 
@@ -343,7 +343,7 @@
     </div>
   </div>
 
-  <script type="module" src="/js/dashboard.js?v=20261108_v17"></script>
+  <script type="module" src="/js/dashboard.js?v=20261208_v21"></script>
 </body>
 
 </html>
